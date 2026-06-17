@@ -1,0 +1,19 @@
+# 本地真实配置 / 连接书签(含内网地址、跳板机、用户名,绝不提交)
+config.yaml
+connections.json
+
+# 内部研发文档(设计稿 / 实施计划),非开源内容
+docs/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>ZK Viewer</title>
+<style>
+:root {
+  --bg:#1e1f22; --panel:#26282c; --panel2:#2c2e33; --line:#34373c;
+  --fg:#d7dae0; --muted:#8b9098; --accent:#e3b341; --hover:#2f3237;
+  --sel:#3a3320; --danger:#e06c6c; --ok:#6abf69; --info:#6ab0e0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.5 Consolas,Menlo,monospace;background:var(--bg);color:var(--fg);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* Header */
+#hdr{background:var(--panel);border-bottom:1px solid var(--line);padding:6px 12px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+#hdr .logo{color:var(--accent);font-weight:bold;font-size:14px;letter-spacing:.5px}
+#hdr .conn{color:var(--muted);font-size:11px;flex:1}
+.hbtn{background:var(--hover);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;font:12px Consolas,monospace}
+.hbtn:hover{border-color:var(--accent)}
+
+/* Jump bar */
+#jumpbar{background:var(--panel2);border-bottom:1px solid var(--line);padding:5px 12px;display:flex;gap:8px;align-items:center;flex-shrink:0}
+#jumpbar label{color:var(--muted);font-size:11px;white-space:nowrap}
+#jumpinput{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:var(--fg);padding:4px 8px;font:12px Consolas,monospace;outline:none}
+#jumpinput:focus{border-color:var(--accent)}
+#jumpinput::placeholder{color:var(--muted)}
+
+/* Main */
+#main{display:flex;flex:1;overflow:hidden}
+
+/* Tree panel */
+#treepanel{width:360px;min-width:200px;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel)}
+#treehdr{padding:6px 8px;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center}
+#filterinput{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:var(--fg);padding:3px 7px;font:12px Consolas,monospace;outline:none}
+#filterinput:focus{border-color:var(--accent)}
+#filterinput::placeholder{color:var(--muted)}
+#tree{flex:1;overflow:auto;padding:4px 2px}
+
+/* Tree nodes */
+.node{white-space:nowrap}
+.row{display:flex;align-items:center;padding:2px 4px;border-radius:3px;cursor:pointer;user-select:none}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--sel)}
+.tw{width:14px;text-align:center;color:var(--muted);font-size:11px;flex-shrink:0}
+.ico{flex-shrink:0;margin:0 3px;font-size:11px}
+.nname{flex:1;overflow:hidden;text-overflow:ellipsis}
+.cnt{font-size:10px;color:var(--muted);background:var(--bg);border-radius:10px;padding:0 5px;margin-left:4px;flex-shrink:0}
+.children{margin-left:16px;border-left:1px dashed var(--line);padding-left:2px}
+.hidden{display:none}
+.spin{color:var(--muted);font-style:italic;padding:3px 8px;font-size:12px}
+
+/* Resize handle */
+#resizer{width:4px;background:transparent;cursor:col-resize;flex-shrink:0}
+#resizer:hover,#resizer.dragging{background:var(--accent)}
+
+/* Detail panel */
+#detail{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#breadcrumb{padding:6px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;flex-shrink:0;flex-wrap:wrap}
+.bc-seg{color:var(--info);cursor:pointer;text-decoration:underline dotted}
+.bc-seg:hover{color:var(--accent)}
+.bc-sep{color:var(--muted)}
+#detailcontent{flex:1;overflow:auto;padding:14px 16px}
+
+/* Tabs */
+.tabbar{display:flex;gap:0;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tab{padding:5px 16px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-size:12px}
+.tab:hover{color:var(--fg)}
+.tab.act{color:var(--accent);border-bottom-color:var(--accent)}
+.tabpane{display:none}
+.tabpane.act{display:block}
+
+/* Buttons */
+.ops{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--hover);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 11px;cursor:pointer;font:12px Consolas,monospace}
+.btn:hover{border-color:var(--accent)}
+.btn.danger{border-color:#7a3b3b;color:var(--danger)}
+.btn.danger:hover{border-color:var(--danger)}
+.btn.sm{padding:2px 8px;font-size:11px}
+
+/* Data area */
+.data-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.data-toolbar label{color:var(--muted);font-size:11px}
+.fmtbtn{background:var(--hover);border:1px solid var(--line);border-radius:3px;color:var(--muted);padding:2px 7px;cursor:pointer;font:11px Consolas,monospace}
+.fmtbtn.on{border-color:var(--accent);color:var(--accent)}
+textarea.data{width:100%;min-height:140px;background:var(--panel);border:1px solid var(--line);
+  border-radius:6px;color:var(--fg);padding:10px;resize:vertical;
+  font:12px/1.5 Consolas,Menlo,monospace;outline:none}
+textarea.data:focus{border-color:var(--accent)}
+pre.pretty{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;
+  font:12px/1.5 Consolas,monospace;overflow:auto;min-height:140px;white-space:pre-wrap;word-break:break-all}
+.json-key{color:#9cdcfe}.json-str{color:#ce9178}.json-num{color:#b5cea8}.json-bool{color:#569cd6}.json-null{color:#569cd6}
+.save-row{margin:8px 0 4px;display:flex;gap:8px;align-items:center}
+.copypath{font-size:11px;color:var(--info);cursor:pointer;text-decoration:underline dotted;margin-left:auto}
+.copypath:hover{color:var(--accent)}
+
+/* Stat table */
+table{border-collapse:collapse;width:100%}
+td{border-bottom:1px solid var(--line);padding:4px 8px;vertical-align:top;font-size:12px}
+td.k{color:var(--muted);width:140px;white-space:nowrap}
+td.ts{color:var(--info);font-size:11px}
+.stat-raw{color:var(--muted);font-size:10px;margin-left:4px}
+
+/* Placeholder / error */
+.placeholder{color:var(--muted);margin-top:60px;text-align:center;font-size:13px}
+.err{color:var(--danger)}
+
+/* Toast */
+.toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid var(--line);
+  border-left:3px solid var(--accent);padding:9px 14px;border-radius:6px;max-width:500px;
+  opacity:0;transition:opacity .2s;pointer-events:none;word-break:break-all;font-size:12px;z-index:999}
+.toast.show{opacity:1}
+.toast.err{border-left-color:var(--danger)}
+.toast.ok{border-left-color:var(--ok)}
+
+/* scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+
+/* Connection manager overlay */
+#connmgr{position:fixed;inset:0;background:var(--bg);z-index:500;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:40px 16px}
+#connmgr.hidden{display:none}  /* ID 选择器特异性高于 .hidden,需显式覆盖才能隐藏遮罩 */
+.cm-card{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px 22px}
+.cm-title{color:var(--accent);font-size:16px;font-weight:bold;letter-spacing:.5px;margin-bottom:16px}
+.cm-body{display:flex;gap:22px;flex-wrap:wrap}
+.cm-list{flex:1;min-width:240px}
+.cm-form{flex:1;min-width:280px;border-left:1px solid var(--line);padding-left:22px}
+.cm-sec{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.cm-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:7px;background:var(--panel2)}
+.cm-item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-badge{font-size:10px;border-radius:10px;padding:1px 7px;border:1px solid var(--line);color:var(--muted)}
+.cm-badge.direct{color:var(--ok);border-color:#3a5a39}
+.cm-badge.tunnel{color:var(--info);border-color:#345066}
+.cm-badge.bastion{color:var(--accent);border-color:#5a4a20}
+.cm-badge.ro{color:var(--danger);border-color:#7a3b3b}
+.cm-empty{color:var(--muted);font-size:12px;padding:8px 2px}
+.cm-field{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.cm-field label{color:var(--muted);font-size:12px;width:96px;flex-shrink:0;text-align:right}
+.cm-field input[type=text]{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:var(--fg);padding:4px 8px;font:12px Consolas,monospace;outline:none}
+.cm-field input[type=text]:focus{border-color:var(--accent)}
+.cm-field select{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:var(--fg);padding:4px 8px;font:12px Consolas,monospace;outline:none}
+.cm-actions{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.cm-msg{font-size:11px;color:var(--muted)}
+.cm-msg.err{color:var(--danger)}
+.cm-msg.ok{color:var(--ok)}
+.cm-status{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);font-size:12px}
+.cm-status .st-prompt{margin:8px 0}
+.cm-status .st-prompt label{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+.cm-status .st-prompt input{width:100%;background:var(--bg);border:1px solid var(--accent);border-radius:4px;color:var(--fg);padding:5px 8px;font:12px Consolas,monospace;outline:none}
+#hdr .ro-flag{color:var(--danger);font-size:11px;border:1px solid #7a3b3b;border-radius:10px;padding:1px 7px}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <span class="logo">⚡ ZK Viewer</span>
+  <span class="conn" id="meta">connecting…</span>
+  <span class="ro-flag hidden" id="roflag">只读</span>
+  <button class="hbtn" onclick="reloadRoot()" title="F5">⟳ 刷新根</button>
+  <button class="hbtn" onclick="doDisconnect()" title="断开并选择其它连接">⇄ 切换连接</button>
+</div>
+
+<div id="jumpbar">
+  <label>跳转路径:</label>
+  <input id="jumpinput" placeholder="/got/config/server  （Enter 跳转）" autocomplete="off">
+  <button class="hbtn" onclick="jumpToPath()">跳转</button>
+</div>
+
+<div id="main">
+  <div id="treepanel">
+    <div id="treehdr">
+      <input id="filterinput" placeholder="过滤节点名…" autocomplete="off" oninput="applyFilter()">
+      <button class="btn sm" onclick="collapseAll()" title="折叠全部">◧</button>
+    </div>
+    <div id="tree"></div>
+  </div>
+  <div id="resizer"></div>
+  <div id="detail">
+    <div id="breadcrumb">
+      <span class="bc-seg" onclick="selectByPath('/')">/ (root)</span>
+    </div>
+    <div id="detailcontent">
+      <div class="placeholder">← 点左侧节点查看数据</div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div id="connmgr" class="hidden">
+  <div class="cm-card">
+    <div class="cm-title">⚡ ZK Viewer — 连接管理</div>
+    <div class="cm-body">
+      <div class="cm-list">
+        <div class="cm-sec">已保存连接</div>
+        <div id="connlist"></div>
+      </div>
+      <div class="cm-form">
+        <div class="cm-sec" id="cm-form-title">新建连接</div>
+        <div class="cm-field">
+          <label>模式</label>
+          <select id="f-mode" onchange="renderModeFields()">
+            <option value="direct">直连</option>
+            <option value="tunnel">SSH 普通隧道</option>
+            <option value="bastion">跳板机</option>
+          </select>
+        </div>
+        <div class="cm-field">
+          <label>名字</label>
+          <input type="text" id="f-name" placeholder="连接书签名">
+        </div>
+        <div id="cm-mode-fields"></div>
+        <div class="cm-field">
+          <label>只读</label>
+          <input type="checkbox" id="f-read_only"> <span class="cm-msg">禁止 新建/修改/删除</span>
+        </div>
+        <div class="cm-actions">
+          <button class="btn" onclick="saveConn()">💾 保存书签</button>
+          <button class="btn" onclick="connectFromForm()">🔗 连接</button>
+          <button class="btn sm" onclick="resetForm()">清空</button>
+          <span class="cm-msg" id="cm-msg"></span>
+        </div>
+        <div class="cm-status hidden" id="cm-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const treeEl = document.getElementById('tree');
+const nodeByPath = new Map();
+let selectedPath = null;
+let selectedRow = null;
+let currentPretty = false;
+let READONLY = false;
+let editingName = null;     // 正在编辑的书签名(保留 host_key_algorithms 等非表单字段)
+let editingExtra = {};
+let pollTimer = null;
+
+// ── API ──────────────────────────────────────────────
+async function apiFetch(route, path){
+  const r = await fetch(route + '?path=' + encodeURIComponent(path));
+  return r.json();
+}
+async function apiPost(route, body){
+  const r = await fetch(route, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  return r.json();
+}
+
+// ── Toast ─────────────────────────────────────────────
+let toastTimer = null;
+function toast(msg, type=''){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' '+type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.className = 'toast'; }, 3800);
+}
+
+// ── Helpers ───────────────────────────────────────────
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+// 用于 onclick="fn('VALUE')": 先 HTML 安全(&<>")再 JS 字符串安全(\ '),
+// 反斜杠在双引号 HTML 属性里原样穿过解码 → JS 看到 \\ 和 \',挡住 znode 名/路径里的单引号注入。
+function jarg(s){
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+    .replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+}
+function joinPath(p, c){ return p === '/' ? '/'+c : p+'/'+c; }
+function parentOf(path){ if(path==='/') return null; const i=path.lastIndexOf('/'); return i<=0 ? '/' : path.slice(0,i); }
+function basename(path){ return path === '/' ? '/' : path.slice(path.lastIndexOf('/')+1); }
+
+function fmtMs(ms){
+  try {
+    const n = parseInt(ms, 10);
+    if(isNaN(n) || n <= 0) return null;
+    return new Date(n).toLocaleString('zh-CN', {hour12:false});
+  } catch(e){ return null; }
+}
+
+// ── JSON pretty-print ─────────────────────────────────
+function colorJson(obj){
+  const s = JSON.stringify(obj, null, 2);
+  return s.replace(/"([^"\\]|\\.)*"(?=\s*:)/g, m=>'<span class="json-key">'+esc(m)+'</span>')
+          .replace(/:\s*("([^"\\]|\\.)*")/g, (m,q)=>': <span class="json-str">'+esc(q)+'</span>')
+          .replace(/:\s*(-?\d+\.?\d*([eE][+-]?\d+)?)/g, (m,n)=>': <span class="json-num">'+esc(n)+'</span>')
+          .replace(/:\s*(true|false)/g, (m,b)=>': <span class="json-bool">'+b+'</span>')
+          .replace(/:\s*(null)/g, ': <span class="json-null">null</span>');
+}
+
+function tryParseJson(s){
+  try { return JSON.parse(s); } catch(e){ return null; }
+}
+
+// ── Breadcrumb ────────────────────────────────────────
+function renderBreadcrumb(path){
+  const bc = document.getElementById('breadcrumb');
+  if(path === '/'){
+    bc.innerHTML = '<span class="bc-seg" onclick="selectAndShow(\'/\')">/ (root)</span>';
+    return;
+  }
+  const parts = path.split('/').filter(Boolean);
+  let html = '<span class="bc-seg" onclick="selectAndShow(\'/\')">root</span>';
+  let cur = '';
+  for(const p of parts){
+    cur += '/' + p;
+    const cp = cur;
+    html += '<span class="bc-sep">/</span><span class="bc-seg" onclick="selectAndShow(\''+jarg(cp)+'\')">'+esc(p)+'</span>';
+  }
+  bc.innerHTML = html;
+}
+
+// ── Tree ──────────────────────────────────────────────
+function makeNode(path, name, isRoot){
+  const node = document.createElement('div');
+  node.className = 'node';
+  node.dataset.path = path;
+
+  const row = document.createElement('div');
+  row.className = 'row';
+
+  const tw  = document.createElement('span'); tw.className = 'tw'; tw.textContent = '▸';
+  const ico = document.createElement('span'); ico.className = 'ico'; ico.textContent = '📁';
+  const nm  = document.createElement('span'); nm.className = 'nname'; nm.textContent = isRoot ? '/' : name;
+  const cnt = document.createElement('span'); cnt.className = 'cnt';
+
+  row.append(tw, ico, nm, cnt);
+  const childBox = document.createElement('div');
+  childBox.className = 'children hidden';
+
+  let loaded = false, open = false;
+
+  async function loadChildren(){
+    childBox.innerHTML = '<div class="spin">载入中…</div>';
+    const res = await apiFetch('/api/ls', path);
+    const prefix = path === '/' ? '/' : path+'/';
+    for(const k of [...nodeByPath.keys()]) if(k !== path && k.startsWith(prefix)) nodeByPath.delete(k);
+    childBox.innerHTML = '';
+    if(res.error){
+      childBox.innerHTML = '<div class="spin err">'+esc(res.error)+'</div>';
+      loaded = false; return;
+    }
+    res.children.sort();
+    cnt.textContent = res.children.length > 0 ? res.children.length : '';
+    ico.textContent = res.children.length > 0 ? '📂' : '📄';
+    if(!res.children.length){
+      childBox.innerHTML = '<div class="spin">（无子节点）</div>';
+    }
+    for(const c of res.children) childBox.appendChild(makeNode(joinPath(path, c), c, false));
+    loaded = true;
+    applyFilter();
+  }
+
+  async function expand(){
+    open = true; tw.textContent = '▾';
+    childBox.classList.remove('hidden');
+    if(!loaded) await loadChildren();
+  }
+  function collapse(){
+    open = false; tw.textContent = '▸';
+    childBox.classList.add('hidden');
+  }
+  async function reload(){ loaded = false; if(open) await loadChildren(); }
+
+  tw.onclick = e => { e.stopPropagation(); open ? collapse() : expand(); };
+  row.onclick = () => {
+    selectRowEl(row, path);
+    showDetail(path);
+    if(!open) expand();
+  };
+
+  node.append(row, childBox);
+  nodeByPath.set(path, { reload, expand, collapse, el: node, row, cnt, ico });
+  return node;
+}
+
+function selectRowEl(row, path){
+  if(selectedRow) selectedRow.classList.remove('sel');
+  selectedRow = row; row.classList.add('sel');
+  selectedPath = path;
+  renderBreadcrumb(path);
+}
+
+function selectByPath(path){
+  const h = nodeByPath.get(path);
+  if(h) selectRowEl(h.row, path);
+}
+
+async function selectAndShow(path){
+  selectByPath(path);
+  showDetail(path);
+}
+
+// ── Filter tree ───────────────────────────────────────
+function applyFilter(){
+  const q = document.getElementById('filterinput').value.trim().toLowerCase();
+  for(const [path, h] of nodeByPath){
+    const name = path === '/' ? '/' : basename(path);
+    h.el.classList.toggle('hidden', q !== '' && !name.toLowerCase().includes(q));
+  }
+}
+
+function collapseAll(){
+  for(const [path, h] of nodeByPath){
+    if(path !== '/') h.collapse && h.collapse();
+  }
+}
+
+// ── Jump to path ──────────────────────────────────────
+async function jumpToPath(){
+  const raw = document.getElementById('jumpinput').value.trim();
+  if(!raw) return;
+  const path = raw.startsWith('/') ? raw : '/' + raw;
+  await expandToPath(path);
+  selectByPath(path);
+  showDetail(path);
+}
+
+async function expandToPath(path){
+  const parts = path === '/' ? [] : path.split('/').filter(Boolean);
+  let cur = '/';
+  const h0 = nodeByPath.get('/');
+  if(h0) await h0.expand();
+  for(const p of parts){
+    cur = cur === '/' ? '/'+p : cur+'/'+p;
+    const h = nodeByPath.get(cur);
+    if(h) await h.expand();
+    else { toast('路径不存在: ' + cur, 'err'); return; }
+  }
+}
+
+// ── Detail panel ──────────────────────────────────────
+async function showDetail(path){
+  const d = document.getElementById('detailcontent');
+  d.innerHTML = '<div class="spin">读取中…</div>';
+  const res = await apiFetch('/api/get', path);
+  if(res.error){
+    d.innerHTML = '<div class="err">'+esc(res.error)+'</div>'; return;
+  }
+  const data = res.data || '';
+  const stat = res.stat || {};
+  const json = tryParseJson(data);
+  currentPretty = false;
+
+  let h = '';
+
+  // Operations
+  h += '<div class="ops">';
+  if(!READONLY){
+    h += '<button class="btn" onclick="doCreate(\''+jarg(path)+'\')">＋ 新建子节点</button>';
+    if(path !== '/') h += '<button class="btn danger" onclick="doDelete(\''+jarg(path)+'\')">✕ 删除</button>';
+  }
+  h += '<button class="btn" onclick="showDetail(\''+jarg(path)+'\')">⟳ 刷新</button>';
+  h += '<span class="copypath" onclick="copyPath(\''+jarg(path)+'\')" title="复制路径">📋 复制路径</span>';
+  if(READONLY) h += '<span class="cm-msg" style="margin-left:6px">🔒 只读连接</span>';
+  h += '</div>';
+
+  // Tabs
+  h += '<div class="tabbar">';
+  h += '<div class="tab act" onclick="switchTab(event,\'data\')">数据</div>';
+  h += '<div class="tab" onclick="switchTab(event,\'stat\')">Stat</div>';
+  h += '</div>';
+
+  // Data tab
+  h += '<div class="tabpane act" id="tab-data">';
+  h += '<div class="data-toolbar">';
+  h += '<label>数据内容</label>';
+  if(json !== null){
+    h += '<button class="fmtbtn" id="fmtbtn" onclick="toggleFmt()">JSON ✦</button>';
+  }
+  h += '</div>';
+  h += '<textarea class="data" id="dataBox"'+(READONLY?' readonly':'')+'>'+esc(data)+'</textarea>';
+  if(json !== null){
+    h += '<pre class="pretty hidden" id="prettyBox">'+colorJson(json)+'</pre>';
+  }
+  h += '<div class="save-row">';
+  if(!READONLY) h += '<button class="btn" onclick="doSet(\''+jarg(path)+'\')">💾 保存数据</button>';
+  if(json !== null) h += '<span style="color:var(--ok);font-size:11px">✓ 合法 JSON</span>';
+  h += '</div>';
+  h += '</div>';
+
+  // Stat tab
+  h += '<div class="tabpane" id="tab-stat">';
+  const statKeys = Object.keys(stat);
+  if(statKeys.length){
+    h += '<table>';
+    for(const k of statKeys){
+      const v = stat[k];
+      let extra = '';
+      if((k === 'ctime' || k === 'mtime') && v){
+        const human = fmtMs(v);
+        if(human) extra = ' <span class="stat-raw">('+esc(v)+')</span>';
+        h += '<tr><td class="k">'+esc(k)+'</td><td><span class="ts">'+(human||esc(v))+'</span>'+extra+'</td></tr>';
+        continue;
+      }
+      h += '<tr><td class="k">'+esc(k)+'</td><td>'+esc(v)+'</td></tr>';
+    }
+    h += '</table>';
+  } else {
+    h += '<div class="spin">（无 stat 数据）</div>';
+  }
+  h += '</div>';
+
+  d.innerHTML = h;
+}
+
+function switchTab(e, id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('act'));
+  document.querySelectorAll('.tabpane').forEach(p=>p.classList.remove('act'));
+  e.target.classList.add('act');
+  document.getElementById('tab-'+id).classList.add('act');
+}
+
+function toggleFmt(){
+  const box  = document.getElementById('dataBox');
+  const pre  = document.getElementById('prettyBox');
+  const btn  = document.getElementById('fmtbtn');
+  currentPretty = !currentPretty;
+  if(currentPretty){
+    box.classList.add('hidden'); pre.classList.remove('hidden'); btn.classList.add('on');
+  } else {
+    box.classList.remove('hidden'); pre.classList.add('hidden'); btn.classList.remove('on');
+  }
+}
+
+function copyPath(path){
+  navigator.clipboard.writeText(path).then(()=>toast('已复制: '+path, 'ok'), ()=>{
+    const ta = document.createElement('textarea');
+    ta.value = path; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    toast('已复制: '+path, 'ok');
+  });
+}
+
+// ── CRUD ──────────────────────────────────────────────
+async function doSet(path){
+  const box = document.getElementById('dataBox');
+  if(!box) return;
+  const data = box.value;
+  const res = await apiPost('/api/set', {path, data});
+  if(res.error) return toast('保存失败: '+res.error, 'err');
+  toast('已保存 '+path, 'ok');
+  showDetail(path);
+}
+
+async function doCreate(parent){
+  const name = prompt('在 '+parent+' 下新建子节点\n输入节点名（不含 /）:');
+  if(!name) return;
+  if(name.includes('/')) return toast('节点名不能含 /', 'err');
+  const full = joinPath(parent, name);
+  const res = await apiPost('/api/create', {path:full, data:''});
+  if(res.error) return toast('创建失败: '+res.error, 'err');
+  toast('已创建 '+full, 'ok');
+  const h = nodeByPath.get(parent);
+  if(h){ await h.expand(); await h.reload(); }
+  selectByPath(full);
+  showDetail(full);
+}
+
+async function doDelete(path){
+  if(path === '/') return toast('不能删除根节点', 'err');
+  const ls = await apiFetch('/api/ls', path);
+  if(ls.error) return toast('检查失败: '+ls.error, 'err');
+  const n = (ls.children||[]).length;
+  let recursive = false;
+  if(n > 0){
+    if(!confirm('⚠️ 危险操作\n\n'+path+' 有 '+n+' 个子节点。\n将递归删除整棵子树，不可恢复！\n\n确定继续？')) return;
+    recursive = true;
+  } else {
+    if(!confirm('确定删除节点\n'+path+' ？')) return;
+  }
+  const res = await apiPost('/api/delete', {path, recursive});
+  if(res.error) return toast('删除失败: '+res.error, 'err');
+  toast('已删除 '+path, 'ok');
+  const parent = parentOf(path);
+  const h = nodeByPath.get(parent);
+  if(h) await h.reload(); else reloadRoot();
+  document.getElementById('detailcontent').innerHTML = '<div class="placeholder">已删除 '+esc(path)+'</div>';
+  renderBreadcrumb('/');
+}
+
+// ── Resize ────────────────────────────────────────────
+(function(){
+  const resizer = document.getElementById('resizer');
+  const treepanel = document.getElementById('treepanel');
+  let dragging = false, startX = 0, startW = 0;
+  resizer.addEventListener('mousedown', e=>{
+    dragging = true; startX = e.clientX; startW = treepanel.offsetWidth;
+    resizer.classList.add('dragging'); e.preventDefault();
+  });
+  document.addEventListener('mousemove', e=>{
+    if(!dragging) return;
+    treepanel.style.width = Math.max(160, Math.min(700, startW + e.clientX - startX)) + 'px';
+  });
+  document.addEventListener('mouseup', ()=>{ dragging = false; resizer.classList.remove('dragging'); });
+})();
+
+// ── Keyboard ──────────────────────────────────────────
+document.addEventListener('keydown', e=>{
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if(e.key === 'F5' || (e.key === 'r' && e.ctrlKey)){ e.preventDefault(); reloadRoot(); }
+  if(e.key === 'Delete' && !READONLY && selectedPath && selectedPath !== '/') doDelete(selectedPath);
+});
+document.getElementById('jumpinput').addEventListener('keydown', e=>{
+  if(e.key === 'Enter') jumpToPath();
+});
+
+// ── Root ──────────────────────────────────────────────
+function reloadRoot(){
+  treeEl.innerHTML = '';
+  nodeByPath.clear();
+  selectedRow = null; selectedPath = null;
+  renderBreadcrumb('/');
+  document.getElementById('detailcontent').innerHTML = '<div class="placeholder">← 点左侧节点查看数据</div>';
+  const root = makeNode('/', '/', true);
+  treeEl.appendChild(root);
+  nodeByPath.get('/').expand();
+}
+
+// ── Connection manager ────────────────────────────────
+const MODE_FIELDS = {
+  direct: [['host','Host',''],['port','Port','2181']],
+  tunnel: [['ssh_host','SSH Host',''],['ssh_port','SSH Port','22'],['ssh_user','SSH 用户',''],
+           ['key_file','私钥文件(可选)',''],['zk_host','ZK Host','127.0.0.1'],['zk_port','ZK Port','2181']],
+  bastion:[['bastion_host','跳板 Host',''],['bastion_port','跳板 Port','2222'],['bastion_user','跳板用户',''],
+           ['target_ip','目标机 IP',''],['zk_addr','ZK 地址','localhost:2181'],['zkcli','zkCli.sh 路径','zkCli.sh']],
+};
+
+function renderModeFields(){
+  const mode = document.getElementById('f-mode').value;
+  let h = '';
+  for(const [key,label,def] of MODE_FIELDS[mode]){
+    h += '<div class="cm-field"><label>'+esc(label)+'</label>'
+       + '<input type="text" id="f-'+key+'" value="'+esc(def)+'"></div>';
+  }
+  document.getElementById('cm-mode-fields').innerHTML = h;
+}
+
+function setMsg(msg, type){
+  const el = document.getElementById('cm-msg');
+  el.textContent = msg || '';
+  el.className = 'cm-msg' + (type ? ' '+type : '');
+}
+
+function resetForm(){
+  editingName = null; editingExtra = {};
+  document.getElementById('cm-form-title').textContent = '新建连接';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-read_only').checked = false;
+  renderModeFields();
+  setMsg('');
+}
+
+function buildParamsFromForm(){
+  const mode = document.getElementById('f-mode').value;
+  const p = Object.assign({}, editingExtra, {
+    name: document.getElementById('f-name').value.trim(),
+    mode,
+    read_only: document.getElementById('f-read_only').checked,
+  });
+  for(const [key] of MODE_FIELDS[mode]){
+    p[key] = document.getElementById('f-'+key).value.trim();
+  }
+  return p;
+}
+
+async function loadConnections(){
+  let conns = [];
+  try { conns = (await (await fetch('/api/connections')).json()).connections || []; } catch(e){}
+  window._conns = conns;
+  const box = document.getElementById('connlist');
+  if(!conns.length){ box.innerHTML = '<div class="cm-empty">(暂无,右侧新建)</div>'; return; }
+  let h = '';
+  for(const c of conns){
+    const ro = c.read_only ? '<span class="cm-badge ro">只读</span>' : '';
+    h += '<div class="cm-item">'
+       + '<span class="cm-badge '+esc(c.mode)+'">'+esc(c.mode)+'</span>'
+       + '<span class="nm" title="'+esc(c.name)+'">'+esc(c.name)+'</span>'+ro
+       + '<button class="btn sm" onclick="connectByName(\''+jarg(c.name)+'\')">连接</button>'
+       + '<button class="btn sm" onclick="editConn(\''+jarg(c.name)+'\')">编辑</button>'
+       + '<button class="btn sm danger" onclick="deleteConn(\''+jarg(c.name)+'\')">删</button>'
+       + '</div>';
+  }
+  box.innerHTML = h;
+}
+
+function editConn(name){
+  const c = (window._conns||[]).find(x=>x.name===name);
+  if(!c) return;
+  document.getElementById('f-mode').value = c.mode;
+  renderModeFields();
+  document.getElementById('f-name').value = c.name;
+  document.getElementById('f-read_only').checked = !!c.read_only;
+  for(const [key] of MODE_FIELDS[c.mode]){
+    const el = document.getElementById('f-'+key);
+    if(el && c[key] !== undefined) el.value = c[key];
+  }
+  editingName = c.name; editingExtra = {};
+  const formKeys = new Set(['name','mode','read_only'].concat(MODE_FIELDS[c.mode].map(f=>f[0])));
+  for(const k in c) if(!formKeys.has(k)) editingExtra[k] = c[k];
+  document.getElementById('cm-form-title').textContent = '编辑: ' + c.name;
+  setMsg('');
+}
+
+async function saveConn(){
+  const p = buildParamsFromForm();
+  if(!p.name) return setMsg('请填名字', 'err');
+  const r = await apiPost('/api/connections', p);
+  if(r.error) return setMsg(r.error, 'err');
+  setMsg('已保存 '+p.name, 'ok');
+  resetForm();
+  loadConnections();
+}
+
+async function deleteConn(name){
+  if(!confirm('删除书签 '+name+' ?')) return;
+  await apiPost('/api/connections/delete', {name});
+  if(editingName === name) resetForm();
+  loadConnections();
+}
+
+function connectByName(name){ startConnect({name}); }
+function connectFromForm(){
+  const p = buildParamsFromForm();
+  if(!p.name) p.name = '(临时)';
+  startConnect(p);
+}
+
+function showConnMgr(){
+  if(pollTimer){ clearTimeout(pollTimer); pollTimer = null; }
+  document.getElementById('connmgr').classList.remove('hidden');
+  document.getElementById('cm-status').classList.add('hidden');
+  resetForm();
+  loadConnections();
+}
+function hideConnMgr(){ document.getElementById('connmgr').classList.add('hidden'); }
+
+// ── Connect flow ──────────────────────────────────────
+async function startConnect(params){
+  const st = document.getElementById('cm-status');
+  st.classList.remove('hidden');
+  st.innerHTML = '<div class="spin">连接中…</div>';
+  const r = await apiPost('/api/connect', params);
+  if(r.error){ st.innerHTML = '<span class="err">'+esc(r.error)+'</span>'; return; }
+  pollStatus();
+}
+
+async function pollStatus(){
+  let s;
+  try { s = await (await fetch('/api/connect/status')).json(); }
+  catch(e){ pollTimer = setTimeout(pollStatus, 600); return; }
+  const st = document.getElementById('cm-status');
+  st.classList.remove('hidden');
+  if(s.state === 'CONNECTING'){
+    st.innerHTML = '<div class="spin">连接中…</div>';
+    pollTimer = setTimeout(pollStatus, 500);
+  } else if(s.state === 'AWAITING_PROMPT'){
+    renderPrompts(s);
+  } else if(s.state === 'CONNECTED'){
+    st.innerHTML = '<span style="color:var(--ok)">已连接</span>';
+    await onConnected();
+  } else if(s.state === 'ERROR'){
+    st.innerHTML = '<span class="err">连接失败: '+esc(s.error||'')+'</span>';
+  } else {
+    pollTimer = setTimeout(pollStatus, 600);
+  }
+}
+
+function renderPrompts(s){
+  const n = (s.prompts||[]).length;
+  let h = '';
+  if(s.title) h += '<div>'+esc(s.title)+'</div>';
+  if(s.instructions) h += '<div class="cm-msg">'+esc(s.instructions)+'</div>';
+  (s.prompts||[]).forEach((p,i)=>{
+    h += '<div class="st-prompt"><label>'+esc(p.prompt)+'</label>'
+       + '<input id="prompt-'+i+'" type="'+(p.echo?'text':'password')+'" autocomplete="off"></div>';
+  });
+  h += '<div class="cm-actions"><button class="btn" onclick="submitPrompts('+n+')">提交</button></div>';
+  document.getElementById('cm-status').innerHTML = h;
+  const first = document.getElementById('prompt-0'); if(first) first.focus();
+  const last = document.getElementById('prompt-'+(n-1));
+  if(last) last.addEventListener('keydown', e=>{ if(e.key==='Enter') submitPrompts(n); });
+}
+
+async function submitPrompts(n){
+  const answers = [];
+  for(let i=0;i<n;i++){ const el = document.getElementById('prompt-'+i); answers.push(el ? el.value : ''); }
+  document.getElementById('cm-status').innerHTML = '<div class="spin">认证中…</div>';
+  await apiPost('/api/connect/respond', {answers});
+  pollStatus();
+}
+
+async function onConnected(){
+  let m = {};
+  try { m = await (await fetch('/meta')).json(); } catch(e){}
+  applyMeta(m);
+  hideConnMgr();
+  reloadRoot();
+}
+
+function applyMeta(m){
+  READONLY = !!m.read_only;
+  document.getElementById('roflag').classList.toggle('hidden', !READONLY);
+  document.getElementById('meta').textContent =
+    '🔗 ' + (m.name||'') + '  ·  ' + (m.mode||'') + '  ·  ZK: ' + (m.zk||'');
+}
+
+async function doDisconnect(){
+  await apiPost('/api/disconnect', {});
+  showConnMgr();
+}
+
+// ── Init ──────────────────────────────────────────────
+async function init(){
+  renderModeFields();
+  let m = {connected:false};
+  try { m = await (await fetch('/meta')).json(); } catch(e){}
+  if(m.connected){
+    applyMeta(m);
+    reloadRoot();
+    return;
+  }
+  showConnMgr();
+  let boot = {};
+  try { boot = await (await fetch('/api/bootstrap')).json(); } catch(e){}
+  if(boot.autoconnect){
+    startConnect(typeof boot.autoconnect === 'string' ? {name: boot.autoconnect} : boot.autoconnect);
+  }
+}
+init();
+</script>
+</body>
+</html>

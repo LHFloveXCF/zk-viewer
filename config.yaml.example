@@ -1,0 +1,22 @@
+# 可选文件。首次启动时,这里的 servers 会被迁移成「跳板机」书签写入 connections.json,
+# 之后连接的增删改都在 Web UI 里做,本文件不再被读取。纯用 UI 添加连接的话可以不要它。
+#
+# 用法:复制为 config.yaml 再改成你自己的值(config.yaml 已被 .gitignore,不会误提交)。
+#
+# select  = 跳板机 Opt> 菜单里输入的串(目标机 IP;若该 IP 不唯一无法直登,改填主机 ID)
+# zk_addr = 登上目标机后 zkCli 连的地址(一般本机 localhost:2181)
+# zkcli   = zkCli.sh 路径或命令名;若 command not found,填全路径
+
+bastion:
+  host: bastion.example.com
+  port: 2222
+  user: your-ssh-user
+  host_key_algorithms: ["ssh-rsa"]   # 老跳板机只给 ssh-rsa 时放行此算法;新机可删掉这行
+
+defaults:
+  zk_addr: localhost:2181
+  zkcli: /opt/zookeeper/bin/zkCli.sh
+
+servers:
+  qa:   { select: "10.0.0.5" }
+  prod: { select: "10.0.0.6" }
